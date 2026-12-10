@@ -20,16 +20,17 @@ class ExecSpy {
         this.exitCode = 0;
     }
 
-    mockedImport(): Promise<typeof import('../src/shell.js')> {
-        return esmock(
-            '../src/shell.js',
-            {},
-            {
-                '@actions/exec': {
-                    exec: this.mockedExec.bind(this),
-                },
+    mockedImport(platform?: NodeJS.Platform): Promise<typeof import('../src/shell.js')> {
+        const mocks: Record<string, unknown> = {
+            '@actions/exec': {
+                exec: this.mockedExec.bind(this),
             },
-        );
+        };
+        if (platform !== undefined) {
+            // `process.env` is a getter on the real `process` object, so it must be copied explicitly
+            mocks['node:process'] = { default: { ...process, env: process.env, platform } };
+        }
+        return esmock('../src/shell.js', {}, mocks);
     }
 }
 
@@ -106,7 +107,7 @@ describe('shell', function () {
     describe('unzip()', function () {
         it('runs `unzip` command with given working directory', async function () {
             delete process.env['RUNNER_DEBUG'];
-            const { unzip } = await spy.mockedImport();
+            const { unzip } = await spy.mockedImport('linux');
 
             const file = '/path/to/file.zip';
             const cwd = '/path/to/cwd';
@@ -119,7 +120,7 @@ describe('shell', function () {
 
         it('removes `-q` option when RUNNER_DEBUG environment variable is set', async function () {
             process.env['RUNNER_DEBUG'] = 'true';
-            const { unzip } = await spy.mockedImport();
+            const { unzip } = await spy.mockedImport('linux');
 
             const file = '/path/to/file.zip';
             const cwd = '/path/to/cwd';
@@ -128,6 +129,56 @@ describe('shell', function () {
             A.equal(cmd, 'unzip');
             A.deepEqual(args, [file]);
             A.equal(opts?.cwd, cwd);
+        });
+
+        describe('on Windows', function () {
+            const savedSystemRoot = process.env['SystemRoot'];
+
+            beforeEach(function () {
+                process.env['SystemRoot'] = 'D:\\Windows';
+            });
+
+            afterEach(function () {
+                if (savedSystemRoot === undefined) {
+                    delete process.env['SystemRoot'];
+                } else {
+                    process.env['SystemRoot'] = savedSystemRoot;
+                }
+            });
+
+            it('runs `tar.exe` in System32 instead of `unzip` command', async function () {
+                delete process.env['RUNNER_DEBUG'];
+                const { unzip } = await spy.mockedImport('win32');
+
+                const file = 'C:\\path\\to\\file.zip';
+                const cwd = 'C:\\path\\to\\cwd';
+                await unzip(file, cwd);
+                const [cmd, args, opts] = spy.called;
+                A.equal(cmd, 'D:\\Windows\\System32\\tar.exe');
+                A.deepEqual(args, ['-xf', file]);
+                A.equal(opts?.cwd, cwd);
+            });
+
+            it('adds `-v` option when RUNNER_DEBUG environment variable is set', async function () {
+                process.env['RUNNER_DEBUG'] = 'true';
+                const { unzip } = await spy.mockedImport('win32');
+
+                const file = 'C:\\path\\to\\file.zip';
+                await unzip(file, 'C:\\path\\to\\cwd');
+                const [cmd, args] = spy.called;
+                A.equal(cmd, 'D:\\Windows\\System32\\tar.exe');
+                A.deepEqual(args, ['-xvf', file]);
+            });
+
+            it('falls back to C:\\Windows when SystemRoot environment variable is not set', async function () {
+                delete process.env['RUNNER_DEBUG'];
+                delete process.env['SystemRoot'];
+                const { unzip } = await spy.mockedImport('win32');
+
+                await unzip('C:\\path\\to\\file.zip', 'C:\\path\\to\\cwd');
+                const [cmd] = spy.called;
+                A.equal(cmd, 'C:\\Windows\\System32\\tar.exe');
+            });
         });
     });
 });
