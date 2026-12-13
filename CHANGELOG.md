@@ -1,11 +1,23 @@
+<a id="v1.6.2"></a>
+# [v1.6.2](https://github.com/rhysd/action-setup-vim/releases/tag/v1.6.2) - 2026-12-13
+
+- Fix installations on Windows that were broken by the latest GitHub-hosted Windows runner image `20261207.335.1`. (thanks [@delphinus](https://github.com/delphinus), [#84](https://github.com/rhysd/action-setup-vim/issues/84))
+- Change installations on `macos-26-intel` runner as follows. This change is required because Homebrew no longer provides bottles (binary packages) for Intel macOS.
+  - Stable Neovim is installed via [GitHub releases](https://github.com/neovim/neovim/releases/tag/stable) instead of `brew install neovim`.
+  - Stable Vim falls back to nightly Vim instead of `brew install macvim`.
+- Support `ubuntu-slim` GitHub-hosted runner. Now the runner is tested on CI.
+- Update npm package dependencies.
+
+[Changes][v1.6.2]
+
+
 <a id="v1.6.1"></a>
 # [v1.6.1](https://github.com/rhysd/action-setup-vim/releases/tag/v1.6.1) - 2026-03-18
 
 This is a small patch update for security fixes.
 
 - Update major versions of `@actions/*` packages including some security fixes in HTTP client.
-- Update `js-yaml` indirect dependency for security fix.
-- Update `glob` indirect dependency for security fix.
+- Update `glob` and `js-yaml` indirect dependencies for security fixes.
 - Update the major version of `proxy-from-env` that disables the support for the legacy `npm_config_`-prefixed environment variables.
 
 [Changes][v1.6.1]
@@ -388,6 +400,7 @@ Please read [README.md](https://github.com/rhysd/action-setup-vim#readme) for us
 [Changes][v1.0.0]
 
 
+[v1.6.2]: https://github.com/rhysd/action-setup-vim/compare/v1.6.1...v1.6.2
 [v1.6.1]: https://github.com/rhysd/action-setup-vim/compare/v1.6.0...v1.6.1
 [v1.6.0]: https://github.com/rhysd/action-setup-vim/compare/v1.5.1...v1.6.0
 [v1.5.1]: https://github.com/rhysd/action-setup-vim/compare/v1.5.0...v1.5.1
