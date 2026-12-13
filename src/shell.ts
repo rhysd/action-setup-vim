@@ -2,6 +2,7 @@ import { type Buffer } from 'node:buffer';
 import path from 'node:path';
 import process from 'node:process';
 import { exec as origExec } from '@actions/exec';
+import { type Os } from './system.js';
 
 export type Env = Record<string, string>;
 
@@ -57,18 +58,18 @@ export async function exec(cmd: string, args: string[], opts?: Options): Promise
 
 const IS_DEBUG = !!process.env['RUNNER_DEBUG'];
 
-export async function unzip(file: string, cwd: string): Promise<void> {
-    if (process.platform === 'win32') {
-        // `unzip` is not available on some Windows runner images. Windows ships bsdtar as `tar.exe`,
-        // which can extract zip archives. Use the absolute path because `tar` in `$PATH` may be GNU
-        // tar bundled with Git for Windows, which cannot extract zip archives.
+export async function unzip(file: string, cwd: string, os: Os): Promise<void> {
+    if (os === 'windows') {
+        // `unzip` is not available on Windows runner after image `20261207.335.1` was deployed.
+        // Windows ships bsdtar as `tar.exe`, which can extract zip archives. Use the absolute path
+        // because `tar` in `$PATH` to ensure that we use the standard `tar` command. (#84)
         const tar = path.win32.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'tar.exe');
         // Suppress large output on unarchiving assets when RUNNER_DEBUG is not set (#25)
         const args = IS_DEBUG ? ['-xvf', file] : ['-xf', file];
         await exec(tar, args, { cwd });
-        return;
+    } else {
+        // Suppress large output on unarchiving assets when RUNNER_DEBUG is not set (#25)
+        const args = IS_DEBUG ? [file] : ['-q', file];
+        await exec('unzip', args, { cwd });
     }
-    // Suppress large output on unarchiving assets when RUNNER_DEBUG is not set (#25)
-    const args = IS_DEBUG ? [file] : ['-q', file];
-    await exec('unzip', args, { cwd });
 }

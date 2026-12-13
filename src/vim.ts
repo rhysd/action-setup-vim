@@ -205,7 +205,7 @@ async function installVimAssetOnWindows(file: string, url: string, dirSuffix: st
         await fs.writeFile(assetFile, Buffer.from(buffer), { encoding: null });
         core.debug(`Downloaded installer from ${url} to ${assetFile}`);
 
-        await unzip(assetFile, dlDir);
+        await unzip(assetFile, dlDir, 'windows');
 
         const vimDir = path.join(dlDir, 'vim'); // Unarchived to 'vim' directory
         core.debug(`Unzipped installer from ${url} to ${vimDir}`);

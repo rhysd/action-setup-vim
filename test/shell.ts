@@ -20,28 +20,21 @@ class ExecSpy {
         this.exitCode = 0;
     }
 
-    mockedImport(platform?: NodeJS.Platform): Promise<typeof import('../src/shell.js')> {
-        const mocks: Record<string, unknown> = {
-            '@actions/exec': {
-                exec: this.mockedExec.bind(this),
+    mockedImport(): Promise<typeof import('../src/shell.js')> {
+        return esmock(
+            '../src/shell.js',
+            {},
+            {
+                '@actions/exec': {
+                    exec: this.mockedExec.bind(this),
+                },
             },
-        };
-        if (platform !== undefined) {
-            // `process.env` is a getter on the real `process` object, so it must be copied explicitly
-            mocks['node:process'] = { default: { ...process, env: process.env, platform } };
-        }
-        return esmock('../src/shell.js', {}, mocks);
+        );
     }
 }
 
 describe('shell', function () {
-    // let unzip: (file: string, cwd: string) => Promise<void>;
     const spy = new ExecSpy();
-    const savedDebugEnv = process.env['RUNNER_DEBUG'];
-
-    after(function () {
-        process.env['RUNNER_DEBUG'] = savedDebugEnv;
-    });
 
     afterEach(function () {
         spy.reset();
@@ -105,13 +98,23 @@ describe('shell', function () {
     });
 
     describe('unzip()', function () {
+        let savedEnv: Record<string, string | undefined>;
+
+        before(function () {
+            savedEnv = { ...process.env };
+        });
+
+        afterEach(function () {
+            process.env = { ...savedEnv };
+        });
+
         it('runs `unzip` command with given working directory', async function () {
             delete process.env['RUNNER_DEBUG'];
-            const { unzip } = await spy.mockedImport('linux');
+            const { unzip } = await spy.mockedImport();
 
             const file = '/path/to/file.zip';
             const cwd = '/path/to/cwd';
-            await unzip(file, cwd);
+            await unzip(file, cwd, 'linux');
             const [cmd, args, opts] = spy.called;
             A.equal(cmd, 'unzip');
             A.deepEqual(args, ['-q', file]);
@@ -120,65 +123,43 @@ describe('shell', function () {
 
         it('removes `-q` option when RUNNER_DEBUG environment variable is set', async function () {
             process.env['RUNNER_DEBUG'] = 'true';
-            const { unzip } = await spy.mockedImport('linux');
+            const { unzip } = await spy.mockedImport();
 
             const file = '/path/to/file.zip';
             const cwd = '/path/to/cwd';
-            await unzip(file, cwd);
+            await unzip(file, cwd, 'macos');
             const [cmd, args, opts] = spy.called;
             A.equal(cmd, 'unzip');
             A.deepEqual(args, [file]);
             A.equal(opts?.cwd, cwd);
         });
 
-        describe('on Windows', function () {
-            const savedSystemRoot = process.env['SystemRoot'];
+        it('runs tar.exe from SystemRoot on Windows', async function () {
+            delete process.env['RUNNER_DEBUG'];
+            process.env['SystemRoot'] = 'D:\\Windows';
+            const { unzip } = await spy.mockedImport();
 
-            beforeEach(function () {
-                process.env['SystemRoot'] = 'D:\\Windows';
-            });
+            const file = 'C:\\path\\to\\file.zip';
+            const cwd = 'C:\\path\\to\\cwd';
+            await unzip(file, cwd, 'windows');
+            const [cmd, args, opts] = spy.called;
+            A.equal(cmd, 'D:\\Windows\\System32\\tar.exe');
+            A.deepEqual(args, ['-xf', file]);
+            A.equal(opts?.cwd, cwd);
+        });
 
-            afterEach(function () {
-                if (savedSystemRoot === undefined) {
-                    delete process.env['SystemRoot'];
-                } else {
-                    process.env['SystemRoot'] = savedSystemRoot;
-                }
-            });
+        it('runs tar.exe in verbose mode on Windows when RUNNER_DEBUG is set', async function () {
+            process.env['RUNNER_DEBUG'] = 'true';
+            delete process.env['SystemRoot'];
+            const { unzip } = await spy.mockedImport();
 
-            it('runs `tar.exe` in System32 instead of `unzip` command', async function () {
-                delete process.env['RUNNER_DEBUG'];
-                const { unzip } = await spy.mockedImport('win32');
-
-                const file = 'C:\\path\\to\\file.zip';
-                const cwd = 'C:\\path\\to\\cwd';
-                await unzip(file, cwd);
-                const [cmd, args, opts] = spy.called;
-                A.equal(cmd, 'D:\\Windows\\System32\\tar.exe');
-                A.deepEqual(args, ['-xf', file]);
-                A.equal(opts?.cwd, cwd);
-            });
-
-            it('adds `-v` option when RUNNER_DEBUG environment variable is set', async function () {
-                process.env['RUNNER_DEBUG'] = 'true';
-                const { unzip } = await spy.mockedImport('win32');
-
-                const file = 'C:\\path\\to\\file.zip';
-                await unzip(file, 'C:\\path\\to\\cwd');
-                const [cmd, args] = spy.called;
-                A.equal(cmd, 'D:\\Windows\\System32\\tar.exe');
-                A.deepEqual(args, ['-xvf', file]);
-            });
-
-            it('falls back to C:\\Windows when SystemRoot environment variable is not set', async function () {
-                delete process.env['RUNNER_DEBUG'];
-                delete process.env['SystemRoot'];
-                const { unzip } = await spy.mockedImport('win32');
-
-                await unzip('C:\\path\\to\\file.zip', 'C:\\path\\to\\cwd');
-                const [cmd] = spy.called;
-                A.equal(cmd, 'C:\\Windows\\System32\\tar.exe');
-            });
+            const file = 'C:\\path\\to\\file.zip';
+            const cwd = 'C:\\path\\to\\cwd';
+            await unzip(file, cwd, 'windows');
+            const [cmd, args, opts] = spy.called;
+            A.equal(cmd, 'C:\\Windows\\System32\\tar.exe');
+            A.deepEqual(args, ['-xvf', file]);
+            A.equal(opts?.cwd, cwd);
         });
     });
 });
