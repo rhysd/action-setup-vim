@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import * as path from 'node:path';
-import { promises as fs } from 'node:fs';
+import fs from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
@@ -54,6 +54,20 @@ async function getXcode11DevDir(): Promise<string | null> {
     }
 }
 
+async function ensureNcursesAptPackage(): Promise<void> {
+    // ubuntu-slim lacks the terminal library required by Vim's configure script.
+    try {
+        await fs.access('/usr/include/ncurses.h');
+    } catch (err) {
+        if (!(err instanceof Error && 'code' in err && err.code === 'ENOENT')) {
+            throw err;
+        }
+        core.debug('Installing missing ncurses library via apt');
+        await exec('sudo', ['apt-get', 'update', '-y', '-q']);
+        await exec('sudo', ['apt-get', 'install', '-y', '--no-install-recommends', '-q', 'libncurses-dev']);
+    }
+}
+
 // Only available on macOS or Linux. Passing null to `version` means install HEAD
 export async function buildVim(version: string, os: Os, configureArgs: string | null): Promise<Installed> {
     assert.notEqual(version, 'stable');
@@ -76,7 +90,9 @@ export async function buildVim(version: string, os: Os, configureArgs: string | 
         }
 
         const env: Env = {};
-        if (os === 'macos' && versionIsOlderThan(version, 8, 2, 1119)) {
+        if (os === 'linux') {
+            await ensureNcursesAptPackage();
+        } else if (os === 'macos' && versionIsOlderThan(version, 8, 2, 1119)) {
             const dir = await getXcode11DevDir();
             if (dir !== null) {
                 // Vim before v8.2.1119 cannot be built with Xcode 12 or later. It requires Xcode 11.

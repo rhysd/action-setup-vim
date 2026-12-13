@@ -156,6 +156,7 @@ And here is another example to remove the default configurations which can affec
 |                           | Vim                         | Neovim                                |
 |---------------------------|-----------------------------|---------------------------------------|
 | Linux x86_64              | :white_check_mark:          | :white_check_mark:                    |
+| Linux x86_64 (slim)       | :white_check_mark:          | :white_check_mark:                    |
 | Linux arm64               | :white_check_mark:          | :warning: since v0.10.4               |
 | Linux arm32 (self-hosted) | :white_check_mark:          | :x:                                   |
 | Windows x86_64            | :warning: no stable version | :white_check_mark:                    |

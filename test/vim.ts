@@ -1,5 +1,6 @@
 import { strict as A } from 'node:assert';
 import * as path from 'node:path';
+import fs from 'node:fs/promises';
 import process from 'node:process';
 import {
     installVimOnWindows,
@@ -83,10 +84,22 @@ describe('installVimOnWindows()', function () {
 describe('buildVim()', function () {
     const stub = new ExecStub();
     let buildVimMocked: typeof buildVim;
+    let ncursesError: NodeJS.ErrnoException | undefined;
     const savedXcode11Env = process.env['XCODE_11_DEVELOPER_DIR'];
 
     before(async function () {
-        const { buildVim } = await stub.importWithMock('../src/vim.js');
+        const { buildVim } = await stub.importWithMock('../src/vim.js', {
+            'fs/promises': {
+                async access(file: string) {
+                    if (file !== '/usr/include/ncurses.h') {
+                        return fs.access(file);
+                    }
+                    if (ncursesError) {
+                        throw ncursesError;
+                    }
+                },
+            },
+        });
         buildVimMocked = buildVim;
         process.env['XCODE_11_DEVELOPER_DIR'] = './';
     });
@@ -97,6 +110,26 @@ describe('buildVim()', function () {
 
     afterEach(function () {
         stub.reset();
+        ncursesError = undefined;
+    });
+
+    it('installs libncurses-dev before configuring Vim when ncurses.h is missing', async function () {
+        ncursesError = Object.assign(new Error('No such file'), { code: 'ENOENT' });
+        await buildVimMocked('nightly', 'linux', null);
+        A.deepEqual(
+            stub.called.filter(([cmd]) => cmd === 'sudo'),
+            [
+                ['sudo', ['apt-get', 'update', '-y', '-q']],
+                ['sudo', ['apt-get', 'install', '-y', '--no-install-recommends', '-q', 'libncurses-dev']],
+            ],
+        );
+        A.equal(stub.called[3][0], './configure');
+    });
+
+    it('propagates permission errors without installing packages', async function () {
+        ncursesError = Object.assign(new Error('Permission denied'), { code: 'EACCES' });
+        await A.rejects(() => buildVimMocked('nightly', 'linux', null), ncursesError);
+        A.ok(stub.called.every(([cmd]) => cmd !== 'sudo'));
     });
 
     it('builds nightly Vim from source', async function () {
