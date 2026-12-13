@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import * as path from 'node:path';
-import { promises as fs } from 'node:fs';
+import fs from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
@@ -37,14 +37,27 @@ export function versionIsOlderThan(version, vmajor, vminor, vpatch) {
 async function getXcode11DevDir() {
     // Xcode10~12 are available at this point:
     // https://github.com/actions/virtual-environments/blob/main/images/macos/macos-10.15-Readme.md#xcode
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
     const dir = process.env['XCODE_11_DEVELOPER_DIR'] || '/Applications/Xcode_11.7.app/Contents/Developer';
     try {
         await fs.access(dir);
         return dir;
     }
-    catch ( /* eslint-disable-line @typescript-eslint/no-unused-vars */e) {
+    catch {
         return null;
+    }
+}
+async function ensureNcursesAptPackage() {
+    // ubuntu-slim lacks the terminal library required by Vim's configure script.
+    try {
+        await fs.access('/usr/include/ncurses.h');
+    }
+    catch (err) {
+        if (!(err instanceof Error && 'code' in err && err.code === 'ENOENT')) {
+            throw err;
+        }
+        core.debug('Installing missing ncurses library via apt');
+        await exec('sudo', ['apt-get', 'update', '-y', '-q']);
+        await exec('sudo', ['apt-get', 'install', '-y', '--no-install-recommends', '-q', 'libncurses-dev']);
     }
 }
 // Only available on macOS or Linux. Passing null to `version` means install HEAD
@@ -67,7 +80,10 @@ export async function buildVim(version, os, configureArgs) {
             await exec('git', args);
         }
         const env = {};
-        if (os === 'macos' && versionIsOlderThan(version, 8, 2, 1119)) {
+        if (os === 'linux') {
+            await ensureNcursesAptPackage();
+        }
+        else if (os === 'macos' && versionIsOlderThan(version, 8, 2, 1119)) {
             const dir = await getXcode11DevDir();
             if (dir !== null) {
                 // Vim before v8.2.1119 cannot be built with Xcode 12 or later. It requires Xcode 11.
@@ -183,7 +199,7 @@ async function installVimAssetOnWindows(file, url, dirSuffix) {
         const buffer = await response.arrayBuffer();
         await fs.writeFile(assetFile, Buffer.from(buffer), { encoding: null });
         core.debug(`Downloaded installer from ${url} to ${assetFile}`);
-        await unzip(assetFile, dlDir);
+        await unzip(assetFile, dlDir, 'windows');
         const vimDir = path.join(dlDir, 'vim'); // Unarchived to 'vim' directory
         core.debug(`Unzipped installer from ${url} to ${vimDir}`);
         await io.mv(vimDir, destDir);

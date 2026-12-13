@@ -127,7 +127,7 @@ export function assetDirName(version, os, arch) {
         }
     }
 }
-async function unarchiveAsset(asset, dirName) {
+async function unarchiveAsset(asset, dirName, os) {
     const dir = path.dirname(asset);
     const dest = path.join(dir, dirName);
     if (asset.endsWith('.tar.gz')) {
@@ -135,7 +135,7 @@ async function unarchiveAsset(asset, dirName) {
         return dest;
     }
     if (asset.endsWith('.zip')) {
-        await unzip(asset, dir);
+        await unzip(asset, dir, os);
         return dest;
     }
     throw new Error(`FATAL: Don't know how to unarchive ${asset} to ${dest}`);
@@ -157,7 +157,7 @@ export async function downloadNeovim(version, os, arch) {
         const buffer = await response.arrayBuffer();
         await fs.writeFile(asset, Buffer.from(buffer), { encoding: null });
         core.debug(`Downloaded asset ${asset}`);
-        const unarchived = await unarchiveAsset(asset, assetDirName(version, os, arch));
+        const unarchived = await unarchiveAsset(asset, assetDirName(version, os, arch), os);
         core.debug(`Unarchived asset ${unarchived}`);
         await io.mv(unarchived, destDir);
         core.debug(`Installed Neovim ${version} on ${os} to ${destDir}`);
