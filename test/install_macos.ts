@@ -6,20 +6,13 @@ import { ExecStub } from './helper.js';
 describe('Installation on macOS', function () {
     const stub = new ExecStub();
     let installMocked: typeof install;
-    let dummyRealPath: string;
 
     before(async function () {
         const { install } = await stub.importWithMock('../src/install_macos.js', {
             'fs/promises': {
                 realpath(path: string): Promise<string> {
-                    // When using realpath() for $VIM directory, just pass through the path. Otherwise
-                    // it is used for resolving Python symlinks so return the dummy path.
-                    const ret = path.endsWith('/vim') || path.endsWith('/nvim') ? path : dummyRealPath;
-                    return Promise.resolve(ret);
+                    return Promise.resolve(path);
                 },
-            },
-            '@actions/io': {
-                rmRF: (): Promise<void> => Promise.resolve(),
             },
         });
         installMocked = install;
@@ -27,7 +20,6 @@ describe('Installation on macOS', function () {
 
     beforeEach(function () {
         stub.reset();
-        dummyRealPath = '/Library/Frameworks/Python.framework/Versions/dummy';
     });
 
     it('downloads stable Neovim from GitHub Releases on Intel Macs', async function () {
@@ -71,7 +63,7 @@ describe('Installation on macOS', function () {
         A.deepEqual(stub.called[1], ['brew', ['install', 'neovim', '--quiet']]);
     });
 
-    it('installs stable Vim from Homebrew', async function () {
+    it('installs stable Vim from Homebrew on Apple Silicon', async function () {
         const config: Config = {
             version: 'stable',
             neovim: false,
@@ -91,40 +83,33 @@ describe('Installation on macOS', function () {
         A.equal(stub.called.length, 2);
     });
 
-    it('avoids python package conflict on x86_64 (#52)', async function () {
-        const config: Config = {
+    it('falls back to nightly when stable Vim is requested on Intel Macs', async function () {
+        const expected = { executable: 'vim', binDir: '/vim-nightly/bin', vimDir: '/vim-nightly/share/vim' };
+        const warnings: string[] = [];
+        const { install } = await stub.importWithMock('../src/install_macos.js', {
+            '@actions/core': {
+                warning(message: string) {
+                    warnings.push(message);
+                },
+            },
+            '../src/vim.js': {
+                async buildVim(...args: unknown[]) {
+                    A.deepEqual(args, ['nightly', 'macos', '--with-features=huge']);
+                    return expected;
+                },
+            },
+        });
+        const installed = await install({
             version: 'stable',
             neovim: false,
             os: 'macos',
             arch: 'x86_64',
-            configureArgs: null,
+            configureArgs: '--with-features=huge',
             token: null,
-        };
-
-        await installMocked(config);
-
-        A.deepEqual(stub.called[0], ['brew', ['unlink', 'python@3', '--quiet']]);
-        A.deepEqual(stub.called[1], ['brew', ['link', 'python@3', '--quiet', '--overwrite']]);
-        A.deepEqual(stub.called[2], ['brew', ['update', '--quiet']]);
-        A.deepEqual(stub.called[3], ['brew', ['install', 'macvim', '--quiet']]);
-        A.equal(stub.called.length, 4);
-    });
-
-    it('does not do package conflict workaround when executables are not linked to Python.Framework', async function () {
-        dummyRealPath = '/usr/local/opt/python@3/bin/dummy';
-        const config: Config = {
-            version: 'stable',
-            neovim: false,
-            os: 'macos',
-            arch: 'x86_64',
-            configureArgs: null,
-            token: null,
-        };
-
-        await installMocked(config);
-
-        A.deepEqual(stub.called[0], ['brew', ['update', '--quiet']]);
-        A.deepEqual(stub.called[1], ['brew', ['install', 'macvim', '--quiet']]);
-        A.equal(stub.called.length, 2);
+        });
+        A.equal(installed, expected);
+        A.equal(warnings.length, 1);
+        A.match(warnings[0], /nightly/);
+        A.deepEqual(stub.called, []);
     });
 });

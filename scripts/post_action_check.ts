@@ -59,7 +59,7 @@ function expectedExecutable(neovim: boolean, ver: string): string {
                     if (process.arch === 'arm64') {
                         return '/opt/homebrew/bin/vim';
                     } else {
-                        return '/usr/local/bin/vim';
+                        return path.join(homedir(), 'vim-nightly/bin/vim');
                     }
                 } else {
                     // nightly or specific version

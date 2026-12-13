@@ -7,7 +7,7 @@ GitHub Action to setup Vim and Neovim
 [Neovim][neovim] on Linux, macOS and Windows. Stable releases, nightly releases and specifying
 versions are supported.
 
-For stable releases, this action will install Vim or Neovim from system's package manager or
+For stable releases, this action usually installs Vim or Neovim from system's package manager or
 official releases since it is the most popular way to install them and it's faster than building
 from source.
 
@@ -160,7 +160,7 @@ And here is another example to remove the default configurations which can affec
 | Linux arm32 (self-hosted) | :white_check_mark:          | :x:                                   |
 | Windows x86_64            | :warning: no stable version | :white_check_mark:                    |
 | Windows arm64             | :warning: no stable version | :warning: x86 emulation until v0.11.4 |
-| macOS x86_64              | :white_check_mark:          | :white_check_mark:                    |
+| macOS x86_64              | :warning: no stable version | :white_check_mark:                    |
 | macOS arm64               | :white_check_mark:          | :white_check_mark:                    |
 
 - :white_check_mark: : Supported
@@ -178,17 +178,21 @@ And here is another example to remove the default configurations which can affec
 | Linux   | `stable`  | Install [`vim-gtk3`][vim-gtk3] via `apt` package manager                    |
 | Linux   | `nightly` | Build the HEAD of [vim/vim][vim] repository                                 |
 | Linux   | `vX.Y.Z`  | Build the `vX.Y.Z` tag of [vim/vim][vim] repository                         |
-| macOS   | `stable`  | Install MacVim via `brew install macvim`                                    |
+| macOS   | `stable`  | Arm uses `brew install macvim`. Intel falls back to `nightly`               |
 | macOS   | `nightly` | Build the HEAD of [vim/vim][vim] repository                                 |
 | macOS   | `vX.Y.Z`  | Build the `vX.Y.Z` tag of [vim/vim][vim] repository                         |
 | Windows | `stable`  | There is no stable release for Windows so fall back to `nightly`            |
 | Windows | `nightly` | Install the latest release from [the installer repository][win-inst]        |
 | Windows | `vX.Y.Z`  | Install the release at `vX.Y.Z` tag of [the installer repository][win-inst] |
 
-For stable releases on all platforms and nightly on Windows, `gvim` executable is also available.
+The `gvim` executable is also available for stable Vim on Linux and Arm macOS, and for both stable
+and nightly Vim on Windows.
 
-When installing without system's package manager, Vim is installed at `$HOME/vim-{version}` (e.g.
-`~/vim-stable`).
+On Intel macOS, Homebrew no longer provides prebuilt MacVim packages. Requesting `stable`
+prints a warning and builds nightly Vim in `~/vim-nightly`.
+
+When installed without a system package manager, Vim uses `$HOME/vim-{version}` (e.g.
+`~/vim-nightly`).
 
 **Note:** When you build Vim older than 8.2.1119 on macOS, Xcode 11 or earlier is necessary due to
 lack of [this patch][vim_8_2_1119]. Please try `macos-11` runner instead of the latest macOS runner
