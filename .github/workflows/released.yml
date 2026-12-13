@@ -14,7 +14,7 @@ jobs:
     name: Validate release
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest, macos-15-intel, ubuntu-24.04-arm, windows-11-arm]
+        os: [ubuntu-latest, macos-latest, windows-latest, macos-15-intel, ubuntu-26.04-arm, ubuntu-slim, windows-11-arm]
         neovim: [true, false]
     runs-on: ${{ matrix.os }}
     steps:
