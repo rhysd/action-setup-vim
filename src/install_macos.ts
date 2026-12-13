@@ -6,7 +6,7 @@ import type { Config } from './config.js';
 import { type Arch, ensureError } from './system.js';
 import { exec } from './shell.js';
 import { buildVim } from './vim.js';
-import { buildNightlyNeovim, downloadNeovim } from './neovim.js';
+import { buildNightlyNeovim, downloadNeovim, downloadStableNeovim } from './neovim.js';
 
 function homebrewPrefixDir(arch: Arch): string {
     switch (arch) {
@@ -103,6 +103,10 @@ export async function install(config: Config): Promise<Installed> {
     if (config.neovim) {
         switch (config.version) {
             case 'stable':
+                if (config.arch === 'x86_64') {
+                    // Homebrew no longer builds bottles for Intel Macs.
+                    return downloadStableNeovim('macos', config.arch, config.token);
+                }
                 return installNeovimStable(config.arch);
             case 'nightly':
                 try {

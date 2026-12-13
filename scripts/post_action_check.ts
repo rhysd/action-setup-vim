@@ -40,16 +40,10 @@ function expectedExecutable(neovim: boolean, ver: string): string {
     if (neovim) {
         switch (process.platform) {
             case 'darwin':
-                if (ver === 'stable') {
-                    if (process.arch === 'arm64') {
-                        return '/opt/homebrew/bin/nvim';
-                    } else {
-                        return '/usr/local/bin/nvim';
-                    }
-                } else {
-                    // nightly or specific version
-                    return path.join(homedir(), `nvim-${ver}/bin/nvim`);
+                if (ver === 'stable' && process.arch === 'arm64') {
+                    return '/opt/homebrew/bin/nvim';
                 }
+                return path.join(homedir(), `nvim-${ver}/bin/nvim`);
             case 'linux':
                 return path.join(homedir(), `nvim-${ver}/bin/nvim`);
             case 'win32':

@@ -30,7 +30,29 @@ describe('Installation on macOS', function () {
         dummyRealPath = '/Library/Frameworks/Python.framework/Versions/dummy';
     });
 
-    it('installs stable Neovim from Homebrew', async function () {
+    it('downloads stable Neovim from GitHub Releases on Intel Macs', async function () {
+        const expected = { executable: 'nvim', binDir: '/nvim-stable/bin', vimDir: '/nvim-stable/share/nvim' };
+        const { install } = await stub.importWithMock('../src/install_macos.js', {
+            '../src/neovim.js': {
+                async downloadStableNeovim(...args: unknown[]) {
+                    A.deepEqual(args, ['macos', 'x86_64', 'dummy-token']);
+                    return expected;
+                },
+            },
+        });
+        const installed = await install({
+            version: 'stable',
+            neovim: true,
+            os: 'macos',
+            arch: 'x86_64',
+            configureArgs: null,
+            token: 'dummy-token',
+        });
+        A.equal(installed, expected);
+        A.deepEqual(stub.called, []);
+    });
+
+    it('installs stable Neovim from Homebrew on Apple Silicon', async function () {
         const config: Config = {
             version: 'stable',
             neovim: true,

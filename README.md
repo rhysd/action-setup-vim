@@ -201,17 +201,17 @@ error), it falls back to x86_64 binary. It will be executed via x86 emulation on
 
 `vX.Y.Z` represents a specific version such as `v0.4.3`.
 
-| OS      | Version   | Installation                                                              |
-|---------|-----------|---------------------------------------------------------------------------|
-| Linux   | `stable`  | Install from the latest [Neovim stable release][nvim-stable]              |
-| Linux   | `nightly` | Install from the latest [Neovim nightly release][nvim-nightly]            |
-| Linux   | `vX.Y.Z`  | Install the release at `vX.Y.Z` tag of [neovim/neovim][neovim] repository |
-| macOS   | `stable`  | `brew install neovim` using Homebrew                                      |
-| macOS   | `nightly` | Install from the latest [Neovim nightly release][nvim-nightly]            |
-| macOS   | `vX.Y.Z`  | Install the release at `vX.Y.Z` tag of [neovim/neovim][neovim] repository |
-| Windows | `stable`  | Install from the latest [Neovim stable release][nvim-stable]              |
-| Windows | `nightly` | Install from the latest [Neovim nightly release][nvim-nightly]            |
-| Windows | `vX.Y.Z`  | Install the release at `vX.Y.Z` tag of [neovim/neovim][neovim] repository |
+| OS      | Version   | Installation                                                                                                                   |
+|---------|-----------|--------------------------------------------------------------------------------------------------------------------------------|
+| Linux   | `stable`  | Install from the latest [Neovim stable release][nvim-stable]                                                                   |
+| Linux   | `nightly` | Install from the latest [Neovim nightly release][nvim-nightly]                                                                 |
+| Linux   | `vX.Y.Z`  | Install the release at `vX.Y.Z` tag of [neovim/neovim][neovim] repository                                                      |
+| macOS   | `stable`  | `brew install neovim` using Homebrew on Arm macOS. Install from the latest [Neovim stable release][nvim-stable] on Intel macOS |
+| macOS   | `nightly` | Install from the latest [Neovim nightly release][nvim-nightly]                                                                 |
+| macOS   | `vX.Y.Z`  | Install the release at `vX.Y.Z` tag of [neovim/neovim][neovim] repository                                                      |
+| Windows | `stable`  | Install from the latest [Neovim stable release][nvim-stable]                                                                   |
+| Windows | `nightly` | Install from the latest [Neovim nightly release][nvim-nightly]                                                                 |
+| Windows | `vX.Y.Z`  | Install the release at `vX.Y.Z` tag of [neovim/neovim][neovim] repository                                                      |
 
 Only on Windows, `nvim-qt.exe` executable is available for GUI.
 
