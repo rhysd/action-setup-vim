@@ -22,6 +22,21 @@ describe('Installation on macOS', function () {
         stub.reset();
     });
 
+    it('rejects stable Vim and Neovim on arm32', async function () {
+        for (const neovim of [false, true]) {
+            const config: Config = {
+                version: 'stable',
+                neovim,
+                os: 'macos',
+                arch: 'arm32',
+                configureArgs: null,
+                token: null,
+            };
+            await A.rejects(() => installMocked(config), /CPU arch arm32 is not supported by Homebrew/);
+        }
+        A.deepEqual(stub.called, []);
+    });
+
     it('downloads stable Neovim from GitHub Releases on Intel Macs', async function () {
         const expected = { executable: 'nvim', binDir: '/nvim-stable/bin', vimDir: '/nvim-stable/share/nvim' };
         const { install } = await stub.importWithMock('../src/install_macos.js', {
