@@ -58,7 +58,8 @@ describe('Neovim installation', function () {
             it('fallbacks to the latest version detected from GitHub API', async function () {
                 const token = process.env['GITHUB_TOKEN'] ?? null;
                 if (token === null) {
-                    this.skip(); // GitHub API token is necessary
+                    // eslint-disable-next-line mocha/no-pending-tests -- GitHub API token is necessary
+                    this.skip();
                 }
                 try {
                     const ret = await downloadStableNeovimMocked('linux', 'x86_64', token);

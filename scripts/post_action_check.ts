@@ -21,9 +21,7 @@ function parseArgs(args: string[]): Args {
         throw new Error('3 arguments must be set: `node ./scripts/post_action_check.js {neovim?} {version} {outputs}`');
     }
     const neovim = args[2].toLowerCase() === 'true';
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const outputs = JSON.parse(args[4]);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
     return { neovim, version: args[3], executable: outputs.executable, vimdir: outputs['vim-dir'] };
 }
 
