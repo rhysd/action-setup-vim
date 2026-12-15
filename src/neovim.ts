@@ -243,47 +243,12 @@ export async function downloadStableNeovim(os: Os, arch: Arch, token: string | n
 
 // Build nightly Neovim from sources as fallback of downloading nightly assets from the nightly release page of
 // neovim/neovim repository (#18).
-// https://github.com/neovim/neovim/wiki/Building-Neovim
+// https://github.com/neovim/neovim/blob/master/BUILD.md#building-with-zig
 export async function buildNightlyNeovim(os: Os): Promise<Installed> {
     core.debug(`Installing Neovim by building from source on ${os}`);
 
-    switch (os) {
-        case 'linux':
-            core.debug('Installing build dependencies via apt');
-            await exec('sudo', [
-                'apt-get',
-                'install',
-                '-y',
-                '--no-install-recommends',
-                'ninja-build',
-                'gettext',
-                'libtool',
-                'libtool-bin',
-                'autoconf',
-                'automake',
-                'cmake',
-                'g++',
-                'pkg-config',
-                'unzip',
-                'curl',
-            ]);
-            break;
-        case 'macos':
-            core.debug('Installing build dependencies via Homebrew');
-            await exec('brew', [
-                'install',
-                'ninja',
-                'libtool',
-                'automake',
-                'cmake',
-                'pkg-config',
-                'gettext',
-                'curl',
-                '--quiet',
-            ]);
-            break;
-        default:
-            throw new Error(`Building Neovim from source is not supported for ${os} platform`);
+    if (os === 'windows') {
+        throw new Error(`Building Neovim from source is not supported for ${os} platform`);
     }
 
     // Add -nightly suffix since building stable Neovim from source may be supported in the future
@@ -291,19 +256,12 @@ export async function buildNightlyNeovim(os: Os): Promise<Installed> {
     core.debug(`Building and installing Neovim to ${installDir}`);
     const tmpDir = await TmpDir.create();
     try {
+        // Keep the compiler local to this build, independent of the runner's Zig version.
+        await exec('python3', ['-m', 'pip', 'install', '--target', tmpDir.path, 'ziglang==0.16.0']);
+        const zig = path.join(tmpDir.path, 'ziglang', 'zig');
         const dir = path.join(tmpDir.path, 'build-nightly-neovim');
-
         await exec('git', ['clone', '--depth=1', 'https://github.com/neovim/neovim.git', dir]);
-
-        const opts = { cwd: dir };
-        const makeArgs = [
-            '-j',
-            `CMAKE_EXTRA_FLAGS=-DCMAKE_INSTALL_PREFIX=${installDir}`,
-            'CMAKE_BUILD_TYPE=RelWithDebug',
-        ];
-        await exec('make', makeArgs, opts);
-        core.debug(`Built Neovim in ${opts.cwd}. Installing it via 'make install'`);
-        await exec('make', ['install'], opts);
+        await exec(zig, ['build', 'install', '-Doptimize=ReleaseSafe', '--prefix', installDir], { cwd: dir });
         core.debug(`Installed Neovim to ${installDir}`);
     } finally {
         await tmpDir.cleanup();

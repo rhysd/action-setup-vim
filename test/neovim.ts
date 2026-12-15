@@ -99,35 +99,21 @@ describe('Neovim installation', function () {
             stub.reset();
         });
 
-        it('builds nightly Neovim on Linux', async function () {
-            const installed = await buildNightlyNeovimMocked('linux');
-            A.equal(installed.executable, 'nvim');
-            A.ok(installed.binDir.endsWith(path.join('nvim-nightly', 'bin')), installed.binDir);
-            const installDir = path.dirname(installed.binDir);
-
-            // apt-get -> git -> make
-            const apt = stub.called[0];
-            A.ok(apt[0] === 'sudo' && apt[1][0] === 'apt-get', JSON.stringify(apt));
-            const make = stub.called[2];
-            A.equal(make[0], 'make');
-            const makeArgs = make[1];
-            A.ok(makeArgs[1].endsWith(installDir), `${makeArgs}`);
-        });
-
-        it('builds nightly Neovim on macOS', async function () {
-            const installed = await buildNightlyNeovimMocked('macos');
-            A.equal(installed.executable, 'nvim');
-            A.ok(installed.binDir.endsWith(path.join('nvim-nightly', 'bin')), installed.binDir);
-            const installDir = path.dirname(installed.binDir);
-
-            // brew -> git -> make
-            const brew = stub.called[0];
-            A.ok(brew[0] === 'brew', JSON.stringify(brew));
-            const make = stub.called[2];
-            A.equal(make[0], 'make');
-            const makeArgs = make[1];
-            A.ok(makeArgs[1].endsWith(installDir), `${makeArgs}`);
-        });
+        for (const os of ['linux', 'macos'] as const) {
+            it(`builds nightly Neovim on ${os}`, async function () {
+                const installed = await buildNightlyNeovimMocked(os);
+                A.equal(installed.executable, 'nvim');
+                A.ok(installed.binDir.endsWith(path.join('nvim-nightly', 'bin')), installed.binDir);
+                const [pip, git, zig] = stub.called;
+                A.equal(pip[0], 'python3');
+                A.deepEqual(pip[1].slice(0, 4), ['-m', 'pip', 'install', '--target']);
+                A.match(pip[1][5], /^ziglang==/);
+                A.equal(git[0], 'git');
+                A.equal(zig[0], path.join(pip[1][4], 'ziglang', 'zig'));
+                const prefix = path.dirname(installed.binDir);
+                A.deepEqual(zig[1], ['build', 'install', '-Doptimize=ReleaseSafe', '--prefix', prefix]);
+            });
+        }
 
         it('throws an error on Windows', async function () {
             await A.rejects(
