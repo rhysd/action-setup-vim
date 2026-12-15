@@ -233,7 +233,7 @@ GitHub API and use it instead of `stable` tag (see [#5][issue-5] for more detail
 **Note:** When downloading a Neovim asset from [`nightly` release][nvim-nightly] on GitHub, it might
 cause 'Asset Not Found' error. This is because the Nightly build failed due to some reason in
 [neovim/neovim][neovim] CI workflow. In the case, this action tries to build Neovim from sources on
-Linux and macOS workers. It gives up installation on other platforms.
+Linux, macOS, and Windows workers using Zig. This fallback requires Python 3 and pip.
 
 **Note:** Linux arm64 binaries for `ubuntu-24.04-arm` runner are supported since v0.11.4.
 

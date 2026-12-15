@@ -4,7 +4,7 @@ import type { Installed } from './install.js';
 import type { Config } from './config.js';
 import { exec } from './shell.js';
 import { buildVim } from './vim.js';
-import { buildNightlyNeovim, downloadNeovim, downloadStableNeovim } from './neovim.js';
+import { downloadNeovim, downloadStableNeovim, installNightlyNeovim } from './neovim.js';
 
 async function brewInstall(pkg: string): Promise<void> {
     await exec('brew', ['update', '--quiet']);
@@ -45,15 +45,7 @@ export async function install(config: Config): Promise<Installed> {
                 }
                 return installNeovimStable();
             case 'nightly':
-                try {
-                    return await downloadNeovim(config.version, 'macos', config.arch); // await is necessary to catch error
-                } catch (e) {
-                    const message = e instanceof Error ? e.message : String(e);
-                    core.warning(
-                        `Neovim download failure for nightly on macOS: ${message}. Falling back to installing Neovim by building it from source`,
-                    );
-                    return buildNightlyNeovim('macos');
-                }
+                return installNightlyNeovim('macos', config.arch);
             default:
                 return downloadNeovim(config.version, 'macos', config.arch);
         }

@@ -241,14 +241,23 @@ export async function downloadStableNeovim(os: Os, arch: Arch, token: string | n
     }
 }
 
-// Build nightly Neovim from sources as fallback of downloading nightly assets from the nightly release page of
-// neovim/neovim repository (#18).
+// Nightly releases sometimes lack assets for individual platforms (#18).
+export async function installNightlyNeovim(os: Os, arch: Arch): Promise<Installed> {
+    try {
+        return await downloadNeovim('nightly', os, arch);
+    } catch (e) {
+        core.warning(`Neovim nightly download failed on ${os}: ${ensureError(e).message}. Building from source.`);
+        return buildNightlyNeovim(os);
+    }
+}
+
 // https://github.com/neovim/neovim/blob/master/BUILD.md#building-with-zig
 export async function buildNightlyNeovim(os: Os): Promise<Installed> {
     core.debug(`Installing Neovim by building from source on ${os}`);
 
-    if (os === 'windows') {
-        throw new Error(`Building Neovim from source is not supported for ${os} platform`);
+    const python = (await io.which('python3')) || (await io.which('python'));
+    if (!python) {
+        throw new Error('Neither python3 nor python was found in PATH. Python is required to install Zig.');
     }
 
     // Add -nightly suffix since building stable Neovim from source may be supported in the future
@@ -257,8 +266,8 @@ export async function buildNightlyNeovim(os: Os): Promise<Installed> {
     const tmpDir = await TmpDir.create();
     try {
         // Keep the compiler local to this build, independent of the runner's Zig version.
-        await exec('python3', ['-m', 'pip', 'install', '--target', tmpDir.path, 'ziglang==0.16.0']);
-        const zig = path.join(tmpDir.path, 'ziglang', 'zig');
+        await exec(python, ['-m', 'pip', 'install', '--target', tmpDir.path, 'ziglang==0.16.0']);
+        const zig = path.join(tmpDir.path, 'ziglang', os === 'windows' ? 'zig.exe' : 'zig');
         const dir = path.join(tmpDir.path, 'build-nightly-neovim');
         await exec('git', ['clone', '--depth=1', 'https://github.com/neovim/neovim.git', dir]);
         await exec(zig, ['build', 'install', '-Doptimize=ReleaseSafe', '--prefix', installDir], { cwd: dir });

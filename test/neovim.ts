@@ -88,38 +88,47 @@ describe('Neovim installation', function () {
 
     describe('buildNightlyNeovim()', function () {
         const stub = new ExecStub();
+        const commands = new Set(['python3', 'python']);
         let buildNightlyNeovimMocked: typeof buildNightlyNeovim;
 
         before(async function () {
-            const { buildNightlyNeovim } = await stub.importWithMock('../src/neovim.js');
+            const which = (cmd: string) => Promise.resolve(commands.has(cmd) ? cmd : '');
+            const { buildNightlyNeovim } = await stub.importWithMock('../src/neovim.js', { '@actions/io': { which } });
             buildNightlyNeovimMocked = buildNightlyNeovim;
         });
 
         afterEach(function () {
+            commands.add('python3');
+            commands.add('python');
             stub.reset();
         });
 
-        for (const os of ['linux', 'macos'] as const) {
+        for (const os of ['linux', 'macos', 'windows'] as const) {
             it(`builds nightly Neovim on ${os}`, async function () {
                 const installed = await buildNightlyNeovimMocked(os);
-                A.equal(installed.executable, 'nvim');
+                A.equal(installed.executable, os === 'windows' ? 'nvim.exe' : 'nvim');
                 A.ok(installed.binDir.endsWith(path.join('nvim-nightly', 'bin')), installed.binDir);
                 const [pip, git, zig] = stub.called;
                 A.equal(pip[0], 'python3');
                 A.deepEqual(pip[1].slice(0, 4), ['-m', 'pip', 'install', '--target']);
                 A.match(pip[1][5], /^ziglang==/);
                 A.equal(git[0], 'git');
-                A.equal(zig[0], path.join(pip[1][4], 'ziglang', 'zig'));
+                A.equal(zig[0], path.join(pip[1][4], 'ziglang', os === 'windows' ? 'zig.exe' : 'zig'));
                 const prefix = path.dirname(installed.binDir);
                 A.deepEqual(zig[1], ['build', 'install', '-Doptimize=ReleaseSafe', '--prefix', prefix]);
             });
         }
 
-        it('throws an error on Windows', async function () {
-            await A.rejects(
-                () => buildNightlyNeovimMocked('windows'),
-                /Building Neovim from source is not supported for windows/,
-            );
+        it('uses python when python3 is unavailable', async function () {
+            commands.delete('python3');
+            await buildNightlyNeovimMocked('linux');
+            A.equal(stub.called[0][0], 'python');
+        });
+
+        it('fails before installing Zig when neither Python command is available', async function () {
+            commands.clear();
+            await A.rejects(() => buildNightlyNeovimMocked('windows'), /Neither python3 nor python was found/);
+            A.equal(stub.called.length, 0);
         });
     });
 
